@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel da Roda Uniq</title>
+<meta name="claude:search" content="Painel da gestão com a média anônima da roda da vida da equipe. Mostra quantas pessoas responderam, a média de cada uma das dez áreas em barras, quantas rodas estão em movimento e quais áreas mais aparecem como as mais baixas. Só exibe resultado a partir de três respostas.">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--card:light-dark(#f2f8fc,#12233a);--ink:light-dark(#10223a,#eaf3fa);--mute:light-dark(#4b5d73,#9fb3c8);--sky:#4fb3e8;--deep:light-dark(#1d6fa3,#4fb3e8);--acc:#ff7a1a;--line:light-dark(#d6e6f1,#22384f);--ring:light-dark(#e3eef6,#1a2e45)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Outfit,system-ui,sans-serif;line-height:1.05;margin:0}
+header{background:var(--sky);color:#10223a;padding:14px 18px;display:flex;align-items:center}
+.logo{font:700 20px Outfit,sans-serif}.logo span{font-weight:500}header small{margin-left:auto;font-weight:600}
+main{max-width:720px;margin:auto;padding:18px 18px 40px}
+h1{font-size:clamp(30px,8vw,44px);margin:6px 0 6px}
+p.m{color:var(--mute);margin:0 0 16px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}
+.nums div{background:var(--card);border-radius:14px;padding:12px}.nums b{display:block;font:700 32px Outfit,sans-serif}.nums small{color:var(--mute);font-size:13px}
+h2{font-size:24px;margin:24px 0 10px}
+.row{display:grid;grid-template-columns:9.5em minmax(0,1fr) 2.6em;gap:10px;align-items:center;font-size:15px;padding:5px 0}
+.t{height:12px;border-radius:6px;background:var(--ring);overflow:hidden}.t i{display:block;height:100%;background:var(--deep)}
+.row.low{font-weight:600}.row.low .t i{background:var(--acc)}.row b{text-align:right;font-family:Outfit,sans-serif}
+.box{background:var(--card);border-radius:16px;padding:16px;margin-top:22px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input[type=url]{width:100%;height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:16px Inter,sans-serif;padding:0 12px}
+.btn{min-height:46px;padding:0 18px;border-radius:999px;border:0;background:var(--ink);color:var(--bg);font:600 15px Inter,sans-serif;cursor:pointer;margin-top:10px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.msg{color:var(--mute);font-size:14px;margin-top:8px}
+.empty{background:var(--card);border-radius:16px;padding:20px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header><div class="logo">Uniq <span>Soluções</span></div><small>Painel da gestão</small></header>
+<main>
+<h1 id="ttl">Média da roda do time</h1>
+<p class="m">Resultado anônimo: as notas chegam sem nome. Ninguém é identificado.</p>
+<div id="out"><div class="empty">Carregando respostas...</div></div>
+<div class="box">
+<label for="csv">Link CSV da planilha de respostas</label>
+<input type="url" id="csv" placeholder="https://docs.google.com/spreadsheets/...output=csv">
+<button class="btn" id="ld">Atualizar</button>
+<div class="msg">Ou carregue o arquivo CSV baixado da planilha: <input type="file" id="fl" accept=".csv,text/csv"></div>
+<div class="msg" id="st" aria-live="polite"></div>
+</div>
+</main>
+<script>
+{
+const CSV_DEFAULT='';
+const A=['Saúde','Emocional','Família','Amizades','Lazer e descanso','Finanças pessoais','Meu trabalho','Equipe','Crescimento','Propósito'],N=A.length,MIN=3,K='uniq-painel-csv';
+const out=document.getElementById('out'),st=document.getElementById('st'),inp=document.getElementById('csv');
+let saved='';try{saved=localStorage.getItem(K)||''}catch(e){}
+inp.value=saved||CSV_DEFAULT;
+const fmt=n=>n.toFixed(1).replace('.',',');
+function parse(txt){
+ const rows=[];
+ for(const line of txt.split(/\r?\n/)){const m=line.match(/v1;([0-9;]+)/);if(!m)continue;const v=m[1].split(';').map(Number);if(v.length===N&&v.every(x=>x>=0&&x<=10))rows.push(v)}
+ return rows;
+}
+function show(rows){
+ if(rows.length<MIN){out.innerHTML=`<div class="empty">${rows.length} resposta${rows.length===1?'':'s'} até agora. O painel aparece a partir de ${MIN} respostas, para que ninguém seja identificado.</div>`;return}
+ const avg=A.map((_,j)=>rows.reduce((a,r)=>a+r[j],0)/rows.length);
+ const gen=avg.reduce((a,b)=>a+b,0)/N;
+ const moving=rows.filter(r=>Math.min(...r)>=5&&Math.max(...r)-Math.min(...r)<=4).length;
+ const lowCount=A.map(()=>0);rows.forEach(r=>{const mn=Math.min(...r);r.forEach((v,j)=>{if(v===mn)lowCount[j]++})});
+ const order=A.map((n,j)=>({n,v:avg[j],c:lowCount[j]})).sort((a,b)=>b.v-a.v);
+ const minAvg=Math.min(...avg),worst=order[order.length-1];
+ document.getElementById('ttl').textContent=`${worst.n} é o ponto mais baixo do time`;
+ out.innerHTML=`<div class="nums"><div><small>Respostas</small><b>${rows.length}</b></div><div><small>Média geral</small><b>${fmt(gen)}</b></div><div><small>Rodas em movimento</small><b>${Math.round(moving/rows.length*100)}%</b></div></div>
+ <h2>Média por área</h2>${order.map(o=>`<div class="row ${o.v===minAvg?'low':''}"><span>${o.n}</span><span class="t"><i style="width:${o.v*10}%"></i></span><b>${fmt(o.v)}</b></div>`).join('')}
+ <h2>Onde as rodas mais travam</h2><p class="m">Quantas pessoas têm cada área como a sua nota mais baixa.</p>
+ ${A.map((n,j)=>({n,c:lowCount[j]})).filter(o=>o.c>0).sort((a,b)=>b.c-a.c).slice(0,5).map(o=>`<div class="row"><span>${o.n}</span><span class="t"><i style="width:${o.c/rows.length*100}%;background:var(--acc)"></i></span><b>${o.c}</b></div>`).join('')}`;
+}
+async function load(){
+ const u=inp.value.trim();
+ if(!/^https:\/\//.test(u)){out.innerHTML='<div class="empty">Cole o link CSV da planilha de respostas abaixo.</div>';return}
+ try{localStorage.setItem(K,u)}catch(e){}
+ st.textContent='Buscando...';
+ try{const r=await fetch(u+(u.includes('?')?'&':'?')+'t='+Date.now());const t=await r.text();show(parse(t));st.textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+ catch(e){st.textContent='Não consegui ler o link. Confira se a planilha está publicada como CSV, ou carregue o arquivo.'}
+}
+document.getElementById('ld').onclick=load;
+document.getElementById('fl').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{show(parse(t));st.textContent='Arquivo carregado.'})};
+load();
+}
+</script>
+</body>
+</html>
