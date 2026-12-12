@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Roda da Vida Uniq</title>
-<meta name="claude:search" content="Autoavaliação em formato de roda da vida para colaboradores. A pessoa dá uma nota de 0 a 10 para dez áreas da vida pessoal e do trabalho, e um gráfico em pétalas vai se formando a cada nota. No fim mostra se a roda está em movimento ou precisa de ajuste, a média e as áreas para cuidar primeiro.">
+<meta name="claude:search" content="Autoavaliação em formato de roda da vida para colaboradores. O colaborador dá, sem se identificar, uma nota de 0 a 10 para dez áreas da vida pessoal e do trabalho, e um gráfico em pétalas vai se formando a cada nota. No fim mostra se a roda está em movimento ou precisa de ajuste, a média e as áreas para cuidar primeiro. As notas podem ir sem nome para uma média da equipe.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -60,6 +60,7 @@ input{width:100%;height:48px;border-radius:12px;border:1.5px solid var(--line);b
 .focus h3{font-size:22px}.focus p{margin:6px 0 0;color:var(--mute)}
 h2.s{font-size:24px;margin:24px 0 8px}
 .wrap{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.err{color:var(--acc);font-size:14px;min-height:20px;margin:8px 0 0}
 .ok-msg{font-size:14px;color:var(--deep);min-height:20px;margin-top:8px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 path.p{transition:d .35s ease}
@@ -96,6 +97,7 @@ const TIP={
  'Propósito':'O que te faz sentir que seu trabalho importa? Onde isso aparece hoje?'
 };
 const N=A.length,KEY='uniq-roda-v1';
+const FORM='',ENTRY='';/* Google Form: formResponse URL e entry id */
 let st={name:'',s:Array(N).fill(null),i:-1};
 try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.s)&&v.s.length===N)st=v}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
@@ -131,12 +133,10 @@ function intro(){
  <h1>Como está a sua roda hoje?</h1>
  <p>São 10 áreas da sua vida, dentro e fora do trabalho. Dê uma nota de 0 a 10 para cada uma, com sinceridade. A roda vai se formando a cada resposta e, no fim, sai o seu diagnóstico: onde ela está firme e onde precisa de atenção.</p>
  <div class="areas">${A.map(a=>`<span>${a[0]}</span>`).join('')}</div>
- <label for="nm">Seu primeiro nome (opcional)</label>
- <input id="nm" maxlength="40" autocomplete="given-name" value="${esc(st.name)}">
  <div class="nav"><button class="btn acc" id="go">${st.s.some(v=>v!=null)?'Continuar':'Começar'}</button>${st.s.some(v=>v!=null)?'<button class="btn ghost" id="rs">Recomeçar</button>':''}</div>
- <p class="foot">Leva uns 3 minutos. Suas respostas ficam só neste aparelho.</p></div>`;
- document.getElementById('go').onclick=()=>{st.name=document.getElementById('nm').value.trim();const f=st.s.findIndex(v=>v==null);st.i=f<0?N:f;save();render()};
- const rs=document.getElementById('rs');if(rs)rs.onclick=()=>{st.s=Array(N).fill(null);st.name=document.getElementById('nm').value.trim();st.i=0;save();render()};
+ <p class="foot">Leva uns 3 minutos. É anônimo: ninguém pede seu nome. ${FORM?'As notas vão para a gestão da Uniq sem identificação, e ela vê apenas a média do time. ':''}Seja sincero.</p></div>`;
+ document.getElementById('go').onclick=()=>{st.name='';const f=st.s.findIndex(v=>v==null);st.i=f<0?N:f;save();render()};
+ const rs=document.getElementById('rs');if(rs)rs.onclick=()=>{st.s=Array(N).fill(null);st.sent=false;st.name='';st.i=0;save();render()};
 }
 function area(){
  const j=st.i,[t,d]=A[j],v=st.s[j];
@@ -146,8 +146,8 @@ function area(){
  <div class="notes">${Array.from({length:11},(_,n)=>`<button data-n="${n}" class="${v===n?'sel':''}" aria-pressed="${v===n}">${n}</button>`).join('')}</div>
  <div class="scale"><span>0 = muito ruim</span><span>10 = excelente</span></div></div>
  <div class="nav"><button class="btn ghost" id="bk">Voltar</button>${v!=null?'<button class="btn" id="nx">Avançar</button>':''}</div>
- <p class="foot">Suas respostas ficam só neste aparelho.</p>`;
- app.querySelectorAll('.notes button').forEach(b=>b.onclick=()=>{st.s[j]=+b.dataset.n;st.i=j+1;save();render()});
+ <p class="foot">É anônimo.${FORM?' A gestão vê só a média do time.':''}</p>`;
+ app.querySelectorAll('.notes button').forEach(b=>b.onclick=()=>{st.s[j]=+b.dataset.n;st.sent=false;st.i=j+1;save();render()});
  document.getElementById('bk').onclick=()=>{st.i=j-1;save();render()};
  const nx=document.getElementById('nx');if(nx)nx.onclick=()=>{st.i=j+1;save();render()};
 }
@@ -156,7 +156,7 @@ function result(){
  const s=st.s,avg=s.reduce((a,b)=>a+b,0)/N,mx=Math.max(...s),mn=Math.min(...s),moves=mn>=5&&mx-mn<=4;
  const order=A.map((a,j)=>({n:a[0],v:s[j]})).sort((a,b)=>a.v-b.v);
  const focus=order.filter(o=>o.v===mn).concat(order.filter(o=>o.v!==mn)).slice(0,2);
- const nm=st.name?esc(st.name)+', esta':'Esta';
+ const nm='Esta';
  const msg=moves?'Suas áreas estão razoavelmente alinhadas. Continue cuidando das mais baixas para a roda seguir girando bem.':`Quando uma área fica muito abaixo das outras, a roda perde o ritmo. ${mn<5?'Há área com nota abaixo de 5.':''} ${mx-mn>4?'A diferença entre a maior e a menor nota passou de 4 pontos.':''}`;
  app.innerHTML=`<div class="res"><h1>Seu diagnóstico</h1><p class="hint" style="text-align:left;margin:6px 0 0">${nm} é a sua roda hoje.</p>${wheel(-1,true)}
  <div class="verd"><div class="big ${moves?'ok':'adj'}">${moves?'Em movimento':'Pede ajuste'}</div><p>${msg}</p></div>
@@ -167,14 +167,15 @@ function result(){
  <div class="rows">${order.slice().reverse().map(o=>`<div class="row ${o.v===mn?'low':''}"><span>${o.n}</span><span class="t"><i style="width:${o.v*10}%"></i></span><b>${o.v}</b></div>`).join('')}</div>
  <div class="wrap"><button class="btn" id="cp">Copiar resumo</button><button class="btn ghost" id="ed">Rever notas</button><button class="btn ghost" id="nw">Fazer de novo</button></div>
  <div class="ok-msg" id="ok" aria-live="polite"></div>
- <p class="foot">Faça de novo daqui a 90 dias e compare. Esta roda é um retrato do momento, não um diagnóstico.</p></div>`;
+ <p class="foot">${FORM?(st.sent?'Suas notas foram enviadas sem nome para a média do time.':'Enviando suas notas sem nome para a média do time...'):''} Faça de novo daqui a 90 dias e compare. Esta roda é um retrato do momento, não um diagnóstico.</p></div>`;
+ if(FORM&&ENTRY&&!st.sent){const b=new URLSearchParams();b.append(ENTRY,'v1;'+s.join(';'));fetch(FORM,{method:'POST',mode:'no-cors',body:b}).then(()=>{st.sent=true;save();const f=app.querySelector('.res .foot:last-child');if(f)f.textContent='Suas notas foram enviadas sem nome para a média do time. Faça de novo daqui a 90 dias e compare.'}).catch(()=>{})}
  document.getElementById('cp').onclick=async()=>{
   const txt=`Roda da Vida Uniq${st.name?' - '+st.name:''}\n${A.map((a,j)=>`${a[0]}: ${s[j]}`).join('\n')}\nMédia ${fmt(avg)} | Maior ${mx} | Menor ${mn}\nResultado: ${moves?'Em movimento':'Pede ajuste'}\nComeçar por: ${focus.map(f=>f.n).join(' e ')}`;
   const ok=document.getElementById('ok');
   try{await navigator.clipboard.writeText(txt);ok.textContent='Resumo copiado. É só colar no WhatsApp ou e-mail.'}catch(e){ok.textContent='Não foi possível copiar neste aparelho. Tire um print da tela.'}
  };
  document.getElementById('ed').onclick=()=>{st.i=0;save();render()};
- document.getElementById('nw').onclick=()=>{st.s=Array(N).fill(null);st.i=-1;save();render()};
+ document.getElementById('nw').onclick=()=>{st.s=Array(N).fill(null);st.sent=false;st.i=-1;save();render()};
 }
 function render(){drawBar();if(st.i<0)intro();else if(st.i>=N&&st.s.every(v=>v!=null))result();else{if(st.i>=N)st.i=st.s.findIndex(v=>v==null);area()}window.scrollTo(0,0)}
 render();
